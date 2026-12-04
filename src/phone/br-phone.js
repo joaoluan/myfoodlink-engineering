@@ -39,8 +39,12 @@ function canonicalizeBrazilianPhone(value) {
 // Chave de identidade do contato. O WhatsApp pode entregar um LID (identificador que não é
 // telefone, terminado em @lid); ele vira uma chave própria em vez de "telefone inválido".
 function buildContactKey(remoteNumber, remoteJid = '') {
+  if (String(remoteJid).endsWith('@lid')) {
+    const lidDigits = normalizeDigits(String(remoteJid).split('@')[0]) || normalizeDigits(remoteNumber);
+    return lidDigits ? `lid:${lidDigits}` : null;
+  }
   const digits = normalizeDigits(remoteNumber);
-  if (String(remoteJid).endsWith('@lid')) return `lid:${digits}`;
+  if (!digits) return null;
   return canonicalizeBrazilianPhone(digits) || `raw:${digits}`;
 }
 

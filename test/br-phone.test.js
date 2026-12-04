@@ -33,6 +33,15 @@ test('LID do WhatsApp vira chave propria em vez de telefone invalido', () => {
   assert.equal(buildContactKey('4915112345678', ''), 'raw:4915112345678', 'estrangeiro fica como raw');
 });
 
+test('buildContactKey extrai LID do JID e retorna null quando vazio', () => {
+  assert.equal(buildContactKey('', '123456789012345@lid'), 'lid:123456789012345');
+  assert.equal(buildContactKey('999', '123456789012345@lid'), 'lid:123456789012345');
+  assert.equal(buildContactKey('123456789012345', '@lid'), 'lid:123456789012345');
+  assert.equal(buildContactKey('', '@lid'), null);
+  assert.equal(buildContactKey('', ''), null);
+  assert.equal(buildContactKey('abc', '5551999990000@s.whatsapp.net'), null);
+});
+
 test('variantes de busca encontram cadastros antigos com e sem 55 e nono digito', () => {
   const variants = lookupVariants('5551999990000');
 

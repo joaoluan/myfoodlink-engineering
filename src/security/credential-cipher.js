@@ -43,10 +43,14 @@ function createCredentialCipher(encodedKey, { purpose = 'credential' } = {}) {
     if (!isEncrypted(stored)) return stored;
     const parts = stored.split(':');
     if (parts.length !== 5) throw new Error('invalid_encrypted_credential');
-    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(parts[2], 'base64url'));
+    const iv = Buffer.from(parts[2], 'base64url');
+    const ciphertext = Buffer.from(parts[3], 'base64url');
+    const tag = Buffer.from(parts[4], 'base64url');
+    if (iv.length !== 12 || tag.length !== 16) throw new Error('invalid_encrypted_credential');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 });
     decipher.setAAD(aad);
-    decipher.setAuthTag(Buffer.from(parts[4], 'base64url'));
-    return Buffer.concat([decipher.update(Buffer.from(parts[3], 'base64url')), decipher.final()]).toString('utf8');
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
   }
 
   return { decrypt, encrypt, isEncrypted };
