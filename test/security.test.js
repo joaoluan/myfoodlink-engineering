@@ -32,6 +32,14 @@ test('valor adulterado e rejeitado pela tag de autenticacao', () => {
   assert.throws(() => cipher.decrypt(parts.join(':')));
 });
 
+test('tag truncada (4 bytes) e rejeitada', () => {
+  const cipher = createCredentialCipher(KEY);
+  const parts = cipher.encrypt('segredo').split(':');
+  parts[4] = Buffer.from(parts[4], 'base64url').subarray(0, 4).toString('base64url');
+
+  assert.throws(() => cipher.decrypt(parts.join(':')), /invalid_encrypted_credential/);
+});
+
 test('chave com tamanho errado e recusada; sem chave, cifra desligada', () => {
   assert.throws(() => createCredentialCipher(Buffer.alloc(16).toString('base64url')), /invalid_credentials_key/);
   assert.equal(createCredentialCipher(''), null);

@@ -46,7 +46,13 @@ function deriveResources({ name, slug }, { baseDir }) {
 function preflight(input, { baseDir, fsImpl = fs } = {}) {
   const resources = deriveResources(input, { baseDir });
   const conflicts = [];
-  if (!SLUG_PATTERN.test(resources.slug)) conflicts.push('slug_invalido');
+  if (
+    !SLUG_PATTERN.test(resources.slug) ||
+    !path.resolve(resources.tenantDir).startsWith(path.resolve(baseDir) + path.sep)
+  ) {
+    conflicts.push('slug_invalido');
+    return { ok: false, alreadyPrepared: false, resources, conflicts };
+  }
 
   if (fsImpl.existsSync(resources.manifestPath)) {
     const manifest = JSON.parse(fsImpl.readFileSync(resources.manifestPath, 'utf8'));

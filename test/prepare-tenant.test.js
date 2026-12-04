@@ -79,3 +79,19 @@ test('diretorio existente sem manifesto e conflito: nunca sobrescreve o que nao 
   );
   assert.equal(fs.readFileSync(path.join(baseDir, 'cantina-exemplo', 'dados.txt'), 'utf8'), 'pre-existente');
 });
+
+test('preflight rejeita slug invalido ou travessia antes de acessar o filesystem', () => {
+  let fsCalled = false;
+  const spyFs = {
+    existsSync() { fsCalled = true; return false; },
+    readFileSync() { fsCalled = true; return ''; }
+  };
+
+  for (const slug of ['../escape', 'a', 'Slug_Maiusculo']) {
+    const check = preflight({ slug }, { baseDir: '/tmp/tenants-base', fsImpl: spyFs });
+    assert.equal(check.ok, false);
+    assert.equal(check.alreadyPrepared, false);
+    assert.deepEqual(check.conflicts, ['slug_invalido']);
+    assert.equal(fsCalled, false);
+  }
+});
