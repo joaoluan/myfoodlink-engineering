@@ -64,7 +64,7 @@ test('deploy e bloqueado sem backup recente', () => {
   fs.mkdirSync(path.join(base, 'backup'));
   fs.writeFileSync(path.join(base, 'backup', 'ultimo_backup_ok'), String(Math.floor(Date.now() / 1000) - 27 * 3600));
 
-  const result = run('deploy-pull.sh', ['--dry-run'], { DEPLOY_BASE: base, RELEASE_ALVO: 'abc123' });
+  const result = run('deploy-pull.sh', ['--dry-run'], { DEPLOY_BASE: base, RELEASE_ALVO: 'abc1234' });
 
   assert.equal(result.status, 1);
   assert.match(result.stdout, /deploy bloqueado/);
@@ -75,8 +75,22 @@ test('deploy com backup recente passa pelos portoes (dry-run)', () => {
   fs.mkdirSync(path.join(base, 'backup'));
   fs.writeFileSync(path.join(base, 'backup', 'ultimo_backup_ok'), String(Math.floor(Date.now() / 1000)));
 
-  const result = run('deploy-pull.sh', ['--dry-run'], { DEPLOY_BASE: base, RELEASE_ALVO: 'abc123' });
+  const result = run('deploy-pull.sh', ['--dry-run'], { DEPLOY_BASE: base, RELEASE_ALVO: 'abc1234' });
 
   assert.equal(result.status, 0);
-  assert.match(result.stdout, /dry-run\) aplicaria abc123/);
+  assert.match(result.stdout, /dry-run\) aplicaria abc1234/);
+});
+
+test('deploy rejeita RELEASE_ALVO invalido e timestamp nao numerico', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'deploy-'));
+  fs.mkdirSync(path.join(base, 'backup'));
+  fs.writeFileSync(path.join(base, 'backup', 'ultimo_backup_ok'), 'nao-numerico');
+
+  const invalido = run('deploy-pull.sh', ['--dry-run'], { DEPLOY_BASE: base, RELEASE_ALVO: '../evil' });
+  assert.equal(invalido.status, 1);
+  assert.match(invalido.stdout, /RELEASE_ALVO invalido/);
+
+  const badTs = run('deploy-pull.sh', ['--dry-run'], { DEPLOY_BASE: base, RELEASE_ALVO: 'abc1234' });
+  assert.equal(badTs.status, 1);
+  assert.match(badTs.stdout, /deploy bloqueado/);
 });

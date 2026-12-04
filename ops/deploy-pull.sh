@@ -37,6 +37,7 @@ log() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$*"; }
 backup_recente() { # backup_recente <arquivo com timestamp do ultimo backup ok>
   local ultimo
   ultimo=$(cat "$1" 2>/dev/null || echo 0)
+  [[ "$ultimo" =~ ^[0-9]+$ ]] || return 1
   [ $(( $(date +%s) - ultimo )) -lt "$BACKUP_MAX_IDADE_S" ]
 }
 
@@ -67,9 +68,21 @@ aplicar() { # aplicar <dir da release>
 
 main() {
   local alvo="${RELEASE_ALVO:?defina RELEASE_ALVO com o sha aprovado}" boa
+  if [[ ! "$alvo" =~ ^[0-9a-f]{7,40}$ ]]; then
+    log "ERRO: RELEASE_ALVO invalido: $alvo"
+    return 1
+  fi
   mkdir -p "$STATE"
+  exec 9>"$STATE/deploy.lock"
+  if ! flock -n 9; then
+    log "outro deploy em andamento"
+    return 1
+  fi
   touch "$STATE/ruins"
-  grep -qx "$alvo" "$STATE/ruins" && { log "release $alvo ja marcada como ruim"; return 0; }
+  if grep -Fxq -- "$alvo" "$STATE/ruins"; then
+    log "release $alvo ja marcada como ruim"
+    return 0
+  fi
 
   backup_recente "$BASE/backup/ultimo_backup_ok" || { log "ERRO sem backup nas ultimas 26 h; deploy bloqueado"; return 1; }
 
@@ -88,7 +101,11 @@ main() {
   boa=$(cat "$STATE/LAST_GOOD_RELEASE" 2>/dev/null || true)
   if [ -n "$boa" ] && [ "$boa" != "$alvo" ]; then
     log "ROLLBACK para $boa"
-    aplicar "$BASE/releases/$boa" && log "rollback OK" || log "ERRO rollback falhou: intervencao manual"
+    if aplicar "$BASE/releases/$boa"; then
+      log "rollback OK"
+    else
+      log "ERRO rollback falhou: intervencao manual"
+    fi
   fi
   return 1
 }

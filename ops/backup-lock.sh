@@ -15,6 +15,7 @@
 # Nesta versão didática, os comandos reais (wal-g backup-push, coleta) são variáveis
 # BACKUP_CMD e METRICAS_CMD, para o script poder ser testado sem banco.
 set -euo pipefail
+umask 077
 
 MODO="${1:-backup}"
 ESTADO="${BACKUP_ESTADO_DIR:-${HOME}/.local/state/restaurant-platform}"
@@ -36,7 +37,7 @@ if [ "$MODO" = metricas ]; then
     log "outra execucao em andamento; coleta de metricas adiada"
     exit 0
   fi
-  $METRICAS_CMD
+  bash -c "$METRICAS_CMD"
   exit 0
 fi
 
@@ -45,5 +46,7 @@ if ! flock -w "${BACKUP_LOCK_TIMEOUT:-300}" 9; then
   log "ERRO: backup nao conseguiu obter o lock em ${BACKUP_LOCK_TIMEOUT:-300}s"
   exit 1
 fi
-$BACKUP_CMD
-date +%s > "$ESTADO/ultimo_backup_ok"
+bash -c "$BACKUP_CMD"
+tmp_ts=$(mktemp "$ESTADO/ultimo_backup_ok.XXXXXX")
+date +%s > "$tmp_ts"
+mv "$tmp_ts" "$ESTADO/ultimo_backup_ok"
